@@ -1,0 +1,6 @@
+{
+  "name": "Kortex Workspace",
+  "description": "All-in-one AI assistant uniting Google Workspace, Google Search with visual results, interactive Google Maps, live speech-to-speech translation, semantic search, and VIP plans.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

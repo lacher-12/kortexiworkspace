@@ -1,0 +1,4 @@
+/api/health /.netlify/functions/health 200
+/api/chat /.netlify/functions/chat 200
+/api/embed /.netlify/functions/embed 200
+/* /index.html 200

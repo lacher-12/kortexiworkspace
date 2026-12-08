@@ -1,0 +1,298 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #07090f;
+  --bg-surface: #0b0e17;
+  --bg-elevated: #111625;
+  --border-hairline: rgba(148, 163, 184, 0.14);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent-cyan: #22d3ee;
+  --accent-purple: #a855f7;
+  --glass-bg: rgba(11, 14, 23, 0.88);
+  --scroll-thumb: rgba(148, 163, 184, 0.22);
+}
+
+.neon {
+  color-scheme: dark;
+  --bg-canvas: #07090f;
+  --bg-surface: #0b0e17;
+  --bg-elevated: #121829;
+  --border-hairline: rgba(139, 92, 246, 0.24);
+  --text-primary: #f8fafc;
+  --text-secondary: #bae6fd;
+  --text-muted: #94a3b8;
+  --accent-cyan: #22d3ee;
+  --accent-purple: #a855f7;
+  --glass-bg: rgba(11, 14, 23, 0.84);
+  --scroll-thumb: rgba(34, 211, 238, 0.28);
+}
+
+html.light {
+  color-scheme: light;
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --border-hairline: rgba(15, 23, 42, 0.1);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent-cyan: #0284c7;
+  --accent-purple: #7c3aed;
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --scroll-thumb: rgba(100, 116, 139, 0.28);
+}
+
+.christmas {
+  color-scheme: dark;
+  --bg-canvas: #06130e;
+  --bg-surface: #0b1e16;
+  --bg-elevated: #122c21;
+  --border-hairline: rgba(248, 113, 113, 0.26);
+  --text-primary: #f8fafc;
+  --text-secondary: #d1fae5;
+  --text-muted: #a7f3d0;
+  --accent-cyan: #22c55e;
+  --accent-purple: #ef4444;
+  --glass-bg: rgba(11, 30, 22, 0.88);
+  --scroll-thumb: rgba(250, 204, 21, 0.28);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--scroll-thumb) var(--bg-canvas);
+    scrollbar-width: thin;
+  }
+
+  * {
+    scrollbar-color: var(--scroll-thumb) var(--bg-canvas);
+    scrollbar-width: thin;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--bg-canvas);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border-radius: 9999px;
+    border: 2px solid var(--bg-canvas);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(34, 211, 238, 0.42);
+  }
+
+  html.light select,
+  html.light option,
+  html.light input,
+  html.light textarea {
+    color-scheme: light;
+  }
+
+  html.dark select,
+  html.dark option,
+  html.dark input,
+  html.dark textarea {
+    color-scheme: dark;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 10-foot Smart TV navigation mode */
+.tv-mode button:focus-visible,
+.tv-mode a:focus-visible,
+.tv-mode input:focus-visible,
+.tv-mode textarea:focus-visible,
+.tv-mode select:focus-visible,
+.tv-mode [tabindex]:focus-visible {
+  outline: 3px solid #22d3ee !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.25) !important;
+}
+
+.tv-mode {
+  font-size: 1.08rem;
+}
+
+/* VIP Neon conic border sweep */
+@property --border-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@keyframes border-sweep {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+.neon-border-card {
+  position: relative;
+}
+
+.neon-border-card::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--border-angle),
+    transparent 20%,
+    #22d3ee 45%,
+    #a855f7 65%,
+    transparent 85%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+
+.neon-border-card:hover::before,
+.neon-border-card[data-active="true"]::before {
+  opacity: 1;
+  animation: border-sweep 3s linear infinite;
+}
+
+/* Aurora Nebula drift */
+@keyframes aurora-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+  }
+}
+
+.animate-aurora {
+  animation: aurora-float 14s ease-in-out infinite;
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(180%);
+  }
+}
+
+.badge-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.badge-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: shimmer-sweep 2.6s ease-in-out infinite;
+}
+
+@keyframes apple-hello-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.4;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.apple-hello-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: apple-hello-draw 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 4.5s linear infinite;
+}
+
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(18px, 105vh, 0);
+    opacity: 0;
+  }
+}
+
+.animate-snow {
+  animation: snow-fall 11s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora,
+  .badge-shimmer::after,
+  .neon-border-card:hover::before,
+  .neon-border-card[data-active="true"]::before,
+  .animate-spin-slow,
+  .animate-snow {
+    animation: none !important;
+  }
+  .apple-hello-path {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+}
