@@ -1,4 +1,4 @@
-import { FirebaseApp, getApp, getApps, initializeApp } from 'firebase/app';
+import { FirebaseApp, FirebaseOptions, getApp, getApps, initializeApp } from 'firebase/app';
 import {
   Auth,
   browserLocalPersistence,
@@ -34,7 +34,6 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
 import type {
   BillingCycle,
   ChatMessage,
@@ -61,25 +60,6 @@ export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/contacts.readonly',
 ];
 
-function validateFirebaseConfig(): void {
-  const requiredKeys: Array<keyof typeof firebaseConfig> = [
-    'apiKey',
-    'authDomain',
-    'projectId',
-    'appId',
-    'firestoreDatabaseId',
-  ];
-  const missing = requiredKeys.filter((k) => !firebaseConfig[k]);
-  if (missing.length > 0) {
-    console.error(`Please check your Firebase configuration. Missing: ${missing.join(', ')}`);
-  }
-}
-
-validateFirebaseConfig();
-
-const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-
 function createAuthInstance(firebaseApp: FirebaseApp): Auth {
   try {
     const instance = initializeAuth(firebaseApp, {
@@ -99,7 +79,34 @@ function createAuthInstance(firebaseApp: FirebaseApp): Auth {
   }
 }
 
-export const auth = createAuthInstance(app);
+function initializeFirebase() {
+  const rawConfig = import.meta.env.VITE_FIREBASE_CONFIG;
+  if (!rawConfig) return null;
+
+  try {
+    const { firestoreDatabaseId, ...config } = JSON.parse(rawConfig) as FirebaseOptions & {
+      firestoreDatabaseId?: string;
+    };
+    if (!config.apiKey || !config.authDomain || !config.projectId || !config.appId) {
+      throw new Error('Incomplete Firebase configuration.');
+    }
+
+    const app = getApps().length > 0 ? getApp() : initializeApp(config);
+    const db = firestoreDatabaseId ? getFirestore(app, firestoreDatabaseId) : getFirestore(app);
+    return { auth: createAuthInstance(app), db };
+  } catch {
+    console.warn('Firebase could not be initialized. Guest access is still available.');
+    return null;
+  }
+}
+
+const firebase = initializeFirebase();
+const auth = firebase?.auth;
+
+function requireAuth(): Auth {
+  if (!auth) throw new Error('Account sign-in is unavailable. You can continue as a guest.');
+  return auth;
+}
 
 const googleWorkspaceProvider = new GoogleAuthProvider();
 for (const scope of WORKSPACE_SCOPES) {
@@ -224,13 +231,13 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: auth?.currentUser?.uid,
+      email: auth?.currentUser?.email,
+      emailVerified: auth?.currentUser?.emailVerified,
+      isAnonymous: auth?.currentUser?.isAnonymous,
+      tenantId: auth?.currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        auth?.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -243,6 +250,8 @@ export function handleFirestoreError(
 }
 
 export async function testFirestoreConnection(): Promise<void> {
+  const db = firebase?.db;
+  if (!db) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -263,6 +272,10 @@ export function clearInMemoryWorkspaceToken(): void {
 export function subscribeAuth(
   onUserChanged: (user: User | null, accessToken: string | null, authReady: boolean) => void
 ) {
+  if (!auth) {
+    onUserChanged(null, null, true);
+    return () => {};
+  }
   return onAuthStateChanged(
     auth,
     (user) => {
@@ -285,11 +298,12 @@ async function runPopupSignIn(
   if (activePopupPromise) {
     return activePopupPromise;
   }
+  const popupAuth = requireAuth();
 
   activePopupPromise = (async () => {
     try {
       isSigningIn = true;
-      const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
+      const result = await signInWithPopup(popupAuth, provider, browserPopupRedirectResolver);
       let accessToken: string | null = null;
       if (provider instanceof GoogleAuthProvider) {
         const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -337,8 +351,9 @@ export async function signUpWithEmailAccount(
   password: string,
   displayName: string
 ): Promise<User> {
+  const emailAuth = requireAuth();
   try {
-    const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const cred = await createUserWithEmailAndPassword(emailAuth, email.trim(), password);
     if (displayName.trim()) {
       await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 120) });
     }
@@ -354,8 +369,9 @@ export async function signUpWithEmailAccount(
 }
 
 export async function signInWithEmailAccount(email: string, password: string): Promise<User> {
+  const emailAuth = requireAuth();
   try {
-    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    const cred = await signInWithEmailAndPassword(emailAuth, email.trim(), password);
     return cred.user;
   } catch (error) {
     throw new Error(formatFirebaseAuthError(error, 'Sign in failed.'));
@@ -364,7 +380,7 @@ export async function signInWithEmailAccount(email: string, password: string): P
 
 export async function signOutAccount(): Promise<void> {
   cachedAccessToken = null;
-  await signOut(auth);
+  if (auth) await signOut(auth);
 }
 
 function canWriteFirestore(user: User | null): user is User {
@@ -377,7 +393,8 @@ export async function syncUserProfileToFirestore(
   vip: VipEntitlement,
   acceptedTerms: boolean
 ): Promise<void> {
-  if (!canWriteFirestore(user)) return;
+  const db = firebase?.db;
+  if (!db || !canWriteFirestore(user)) return;
   const userPath = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
   try {
@@ -419,7 +436,8 @@ export async function loadUserProfileFromFirestore(user: User): Promise<{
   vip?: Partial<VipEntitlement>;
   prefs?: Partial<UserPreferences>;
 } | null> {
-  if (!canWriteFirestore(user)) return null;
+  const db = firebase?.db;
+  if (!db || !canWriteFirestore(user)) return null;
   const userPath = `users/${user.uid}`;
   try {
     const snap = await getDoc(doc(db, 'users', user.uid));
@@ -451,7 +469,8 @@ export async function loadUserProfileFromFirestore(user: User): Promise<{
 }
 
 export async function loadConversationsFromFirestore(user: User): Promise<Conversation[]> {
-  if (!canWriteFirestore(user)) return [];
+  const db = firebase?.db;
+  if (!db || !canWriteFirestore(user)) return [];
   const convPath = `users/${user.uid}/conversations`;
   try {
     const q = query(
@@ -510,7 +529,8 @@ export async function saveConversationAndMessageToFirestore(
   conversation: Conversation,
   newMessages: ChatMessage[]
 ): Promise<void> {
-  if (!canWriteFirestore(user)) return;
+  const db = firebase?.db;
+  if (!db || !canWriteFirestore(user)) return;
   const safeConvId = conversation.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
   const convRef = doc(db, 'users', user.uid, 'conversations', safeConvId);
   const convPath = `users/${user.uid}/conversations/${safeConvId}`;
@@ -561,7 +581,8 @@ export async function deleteConversationInFirestore(
   user: User,
   conversation: Conversation
 ): Promise<void> {
-  if (!canWriteFirestore(user)) return;
+  const db = firebase?.db;
+  if (!db || !canWriteFirestore(user)) return;
   const safeConvId = conversation.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
   for (const msg of conversation.messages) {
     const safeMsgId = msg.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
